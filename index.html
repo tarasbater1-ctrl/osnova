@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f7f4f0">
+<title>Домашние тренировки</title>
+<style>
+/* ==========================================================================
+   1. БАЗА / СВЕТЛАЯ ТЕМА / SAFE AREA
+
+   Палитра тёплая: кремовый фон, белые карточки, оранжевый акцент.
+   Оттенки акцента разведены по назначению, чтобы держать контраст:
+     --ac     крупный текст, полосы, фигурка в SVG
+     --ac-d   мелкий текст на светлом фоне (контраст ≥ 4.5:1)
+     --ac-btn заливка кнопки под белый текст
+   ========================================================================== */
+:root{
+  --bg:#f7f4f0;
+  --card:#ffffff;
+  --card2:#efe9e2;
+  --line:#e2dad0;
+  --tx:#20242b;
+  --tx2:#7b736a;
+  --ac:#e0620d;
+  --ac-d:#a8470a;
+  --ac-btn:#d4590a;
+  --warn:#b06a00;
+  --bad:#bf3a28;
+  --r:16px;
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px);
+  --safe-r:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* Прокручивается только .body — страница целиком не ездит,
+   поэтому нижняя панель с кнопками всегда на экране. */
+html,body{margin:0;padding:0;background:var(--bg);color:var(--tx);height:100%;overflow:hidden}
+body{
+  font:400 16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  -webkit-text-size-adjust:100%;
+  overscroll-behavior-y:none;
+}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.02em}
+/* всё, кроме полей ввода, не выделяется — чтобы долгий тап не вызывал лупу */
+body{user-select:none;-webkit-user-select:none}
+
+/* ==========================================================================
+   2. КАРКАС ЭКРАНОВ
+   ========================================================================== */
+/* Фиксированная высота, а не min-height: иначе флекс-ребёнок растягивает
+   документ и вместо .body прокручивается вся страница вместе с кнопками.
+   svh — «малая» высота вьюпорта: считается при развёрнутой панели Safari,
+   поэтому нижние кнопки видны и до того, как панель схлопнется. */
+.screen{
+  display:none;
+  flex-direction:column;
+  height:100vh;
+  height:100svh;
+  overflow:hidden;
+}
+.screen.on{display:flex}
+.body{
+  flex:1 1 auto;
+  min-height:0;              /* без этого флекс-ребёнок не сжимается и не скроллится */
+  padding:calc(var(--safe-t) + 14px) calc(var(--safe-r) + 16px) 16px calc(var(--safe-l) + 16px);
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+}
+/* нижняя панель с основными кнопками — всегда в зоне большого пальца */
+.foot{
+  flex:0 0 auto;
+  padding:12px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 12px) calc(var(--safe-l) + 16px);
+  background:linear-gradient(to top,var(--bg) 70%,rgba(247,244,240,0));
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+
+/* ==========================================================================
+   3. КНОПКИ (тач-таргеты >= 44px)
+   ========================================================================== */
+.btn{
+  min-height:54px;padding:14px 18px;border-radius:14px;
+  background:var(--card2);color:var(--tx);
+  font-weight:600;font-size:17px;text-align:center;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  transition:transform .08s ease,background .15s ease;
+}
+.btn:active{transform:scale(.975)}
+.btn.primary{background:var(--ac-btn);color:#fff;box-shadow:0 2px 8px rgba(212,89,10,.25)}
+.btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--tx2)}
+.btn.danger{background:transparent;border:1.5px solid #e6c6c1;color:var(--bad)}
+.btn.sm{min-height:46px;font-size:15px;padding:10px 14px;border-radius:12px}
+.btn-row{display:flex;gap:10px}
+.btn-row>.btn{flex:1 1 0;min-width:0}
+
+/* ==========================================================================
+   4. ОБЩИЕ ЭЛЕМЕНТЫ
+   ========================================================================== */
+.card{
+  background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:12px;
+  border:1px solid var(--line);box-shadow:0 1px 2px rgba(32,36,43,.04);
+}
+.muted{color:var(--tx2)}
+.tiny{font-size:13px;line-height:1.4}
+.eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--tx2);font-weight:700}
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;margin-bottom:18px;
+}
+.gear{
+  width:44px;height:44px;border-radius:12px;background:var(--card);
+  border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+}
+.gear svg{width:21px;height:21px;fill:none;stroke:var(--tx2);stroke-width:1.8}
+
+/* точки цикла (8 шт) */
+.dots{display:flex;gap:6px;margin:14px 0 0}
+.dot{
+  flex:1 1 0;height:6px;border-radius:3px;background:var(--line);
+  position:relative;transition:background .2s;
+}
+.dot.rest{background:#e7e0d7}
+.dot.done{background:#f0a86a}
+.dot.now{background:var(--ac);box-shadow:0 0 0 3px rgba(224,98,13,.18)}
+
+/* прогресс-бар тренировки */
+.pbar{height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+.pbar>i{display:block;height:100%;background:var(--ac);width:0;transition:width .3s ease}
+
+.pill{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:5px 11px;border-radius:999px;background:var(--card2);
+  font-size:13px;font-weight:600;color:var(--tx2);
+}
+.pill.ac{background:#fbe8d8;color:var(--ac-d)}
+
+/* ==========================================================================
+   5. ВЫБОР УРОВНЯ
+   ========================================================================== */
+.lvl{
+  display:block;width:100%;text-align:left;
+  background:var(--card);border:2px solid transparent;
+  border-radius:var(--r);padding:16px;margin-bottom:10px;
+  min-height:44px;
+}
+.lvl.sel{border-color:var(--ac);background:#fdf1e7}
+.lvl b{display:block;font-size:18px;margin-bottom:3px}
+.lvl span{color:var(--tx2);font-size:14px}
+
+/* ==========================================================================
+   6. АНИМАЦИЯ УПРАЖНЕНИЯ (inline SVG + SMIL)
+   ========================================================================== */
+.anim{
+  width:100%;background:var(--card2);border-radius:var(--r);
+  aspect-ratio:12/9;display:block;overflow:hidden;
+}
+.anim svg{width:100%;height:100%;display:block}
+.anim .fig{stroke:var(--ac);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.anim .head{fill:var(--ac);stroke:none}
+.anim .prop{stroke:#c7bdb1;stroke-width:4;stroke-linecap:round;fill:none}
+.anim.mini{aspect-ratio:1/1;width:76px;flex:0 0 76px;border-radius:12px}
+.anim.mini .fig{stroke:#9a9289;stroke-width:6}
+.anim.mini .head{fill:#9a9289}
+
+/* ==========================================================================
+   7. ЭКРАН ТРЕНИРОВКИ
+   ========================================================================== */
+.ex-name{font-size:24px;font-weight:700;letter-spacing:-.025em;margin:14px 0 6px}
+.scheme{
+  font-size:34px;font-weight:800;letter-spacing:-.03em;color:var(--ac);
+  font-variant-numeric:tabular-nums;margin:2px 0 0;
+}
+.timer{
+  font-size:68px;font-weight:800;letter-spacing:-.04em;
+  font-variant-numeric:tabular-nums;line-height:1;margin:6px 0;
+  text-align:center;
+}
+.timer.rest{color:var(--warn)}
+.tech{margin:12px 0 0;padding:0;list-style:none}
+.tech li{
+  position:relative;padding:0 0 0 18px;margin-bottom:5px;
+  font-size:14px;line-height:1.45;color:#454b55;
+}
+.tech li::before{content:"";position:absolute;left:4px;top:8px;width:5px;height:5px;border-radius:50%;background:var(--ac)}
+.errs li::before{background:var(--bad)}
+.next-row{display:flex;align-items:center;gap:12px;margin-top:8px}
+.note{
+  background:#fdf3e3;border:1px solid #f2e2c6;border-radius:12px;padding:10px 12px;
+  font-size:13px;line-height:1.4;color:#7a5410;margin-top:10px;
+}
+
+/* вспышка экрана вместо вибрации (iOS Safari не умеет navigator.vibrate) */
+#flash{
+  position:fixed;inset:0;background:var(--ac);opacity:0;pointer-events:none;
+  z-index:90;transition:opacity .12s ease;
+}
+#flash.go{opacity:.22}
+
+/* ==========================================================================
+   8. СПИСОК ПРЕДПРОСМОТРА
+   ========================================================================== */
+.pv{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pv:last-child{border-bottom:0}
+.pv .i{
+  width:26px;height:26px;border-radius:8px;background:var(--card2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;color:var(--tx2);flex:0 0 auto;
+}
+.pv .t{flex:1 1 auto;min-width:0}
+.pv .t b{display:block;font-size:15px;font-weight:600;line-height:1.3}
+.pv .t span{font-size:13px;color:var(--tx2)}
+.pv .s{font-size:14px;font-weight:700;color:var(--ac);flex:0 0 auto;font-variant-numeric:tabular-nums}
+
+/* ==========================================================================
+   9. МОДАЛКА НАСТРОЕК
+   ========================================================================== */
+#sheet{
+  position:fixed;inset:0;z-index:100;display:none;
+  background:rgba(32,36,43,.42);align-items:flex-end;
+}
+#sheet.on{display:flex}
+#sheet>div{
+  width:100%;background:var(--bg);
+  border-radius:20px 20px 0 0;
+  padding:18px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 18px) calc(var(--safe-l) + 16px);
+  max-height:88vh;overflow-y:auto;
+}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:54px}
+.sw .tgl{
+  width:52px;height:32px;border-radius:999px;background:var(--line);
+  flex:0 0 auto;position:relative;transition:background .18s;
+}
+.sw .tgl::after{
+  content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;
+  border-radius:50%;background:#fff;transition:transform .18s;
+  box-shadow:0 1px 3px rgba(32,36,43,.28);
+}
+.sw .tgl.on{background:var(--ac)}
+
+/* собственное окно подтверждения: confirm() глушится Safari
+   при включённой блокировке всплывающих окон */
+#ask{
+  position:fixed;inset:0;z-index:110;display:none;
+  background:rgba(32,36,43,.45);align-items:center;justify-content:center;padding:24px;
+}
+#ask.on{display:flex}
+#ask>div{
+  background:var(--card);border-radius:18px;padding:20px;
+  width:100%;max-width:360px;box-shadow:0 14px 44px rgba(32,36,43,.22);
+}
+.sw .tgl.on::after{transform:translateX(20px)}
+
+/* ==========================================================================
+   10. ЭКРАН ЗАВЕРШЕНИЯ
+   ========================================================================== */
+.stats{display:flex;gap:10px;margin:18px 0}
+.stat{
+  flex:1 1 0;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:14px 10px;text-align:center;
+}
+.stat b{display:block;font-size:26px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--tx2)}
+.big-ok{
+  width:84px;height:84px;border-radius:50%;background:#fbe8d8;
+  display:flex;align-items:center;justify-content:center;margin:26px auto 14px;
+}
+.big-ok svg{width:40px;height:40px;fill:none;stroke:var(--ac);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</head>
+<body>
+
+<div id="flash"></div>
+
+<!-- =======================================================================
+     ЭКРАН 1 — ВЫБОР УРОВНЯ
+     ======================================================================= -->
+<section class="screen" id="sc-level">
+  <div class="body">
+    <div class="eyebrow">Шаг 1 из 1</div>
+    <h1 style="font-size:28px;margin:8px 0 6px">Выбери уровень</h1>
+    <p class="muted tiny" style="margin:0 0 20px">Уровень меняет повторы, подходы, время отдыха и сам вариант упражнения. Поменять можно в любой момент.</p>
+    <div id="lvl-list"></div>
+  </div>
+  <div class="foot">
+    <button class="btn primary" id="lvl-go">Продолжить</button>
+  </div>
+</section>
+
+<!-- =======================================================================
+     ЭКРАН 1б — С КАКОЙ ТРЕНИРОВКИ НАЧАТЬ ЦИКЛ
+     ======================================================================= -->
+<section class="screen" id="sc-start">
+  <div class="body">
+    <div class="eyebrow">Старт цикла</div>
+    <h1 style="font-size:28px;margin:8px 0 6px">С чего начинаем</h1>
+    <p class="muted tiny" style="margin:0 0 20px">Цикл замкнутый: Верх A → Низ A → 2 дня отдыха → Верх B → Низ B → 2 дня отдыха. Выбери, с какой тренировки заходишь — дальше пойдёт по кругу.</p>
+    <div id="start-list"></div>
+  </div>
+  <div class="foot">
+    <button class="btn primary" id="start-go">Начать</button>
+  </div>
+</section>
+
+<!-- =======================================================================
+     ЭКРАН 2 — СЕГОДНЯ
+     ======================================================================= -->
+<section class="screen" id="sc-today">
+  <div class="body">
+    <div class="topbar">
+      <div>
+        <div class="eyebrow" id="t-cycle">День 1 из 8</div>
+        <h1 style="font-size:30px;margin-top:4px" id="t-title">Верх A</h1>
+      </div>
+      <button class="gear" id="t-gear" aria-label="Настройки">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.6 1.6 0 0 0 15 19.4a1.6 1.6 0 0 0-1 1.47V21a2 2 0 1 1-4 0v-.09A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.6 1.6 0 0 0 4.6 15a1.6 1.6 0 0 0-1.47-1H3a2 2 0 1 1 0-4h.09A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.6 1.6 0 0 0 9 4.6a1.6 1.6 0 0 0 1-1.47V3a2 2 0 1 1 4 0v.09A1.6 1.6 0 0 0 15 4.6a1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.6 1.6 0 0 0 19.4 9a1.6 1.6 0 0 0 1.47 1H21a2 2 0 1 1 0 4h-.09a1.6 1.6 0 0 0-1.47 1z"/></svg>
+      </button>
+    </div>
+
+    <div class="dots" id="t-dots"></div>
+
+    <div style="display:flex;gap:8px;margin:16px 0 0;flex-wrap:wrap">
+      <span class="pill" id="t-lvl">Средний</span>
+      <span class="pill ac" id="t-streak">Серия: 0</span>
+      <span class="pill" id="t-skip" style="display:none"></span>
+    </div>
+
+    <div id="t-content" style="margin-top:18px"></div>
+  </div>
+  <div class="foot" id="t-foot"></div>
+</section>
+
+<!-- =======================================================================
+     ЭКРАН 3 — ПРЕДПРОСМОТР ТРЕНИРОВКИ
+     ======================================================================= -->
+<section class="screen" id="sc-preview">
+  <div class="body">
+    <div class="topbar">
+      <div>
+        <div class="eyebrow">Предпросмотр</div>
+        <h1 style="font-size:28px;margin-top:4px" id="pv-title">Верх A</h1>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+      <span class="pill" id="pv-time">≈ 50 мин</span>
+      <span class="pill" id="pv-count">6 упражнений</span>
+      <span class="pill" id="pv-rest">Отдых 60 сек</span>
+    </div>
+    <div class="card" id="pv-list"></div>
+    <div class="card">
+      <div class="eyebrow" style="margin-bottom:8px">Растяжка в конце</div>
+      <div class="tiny muted" id="pv-stretch"></div>
+    </div>
+  </div>
+  <div class="foot">
+    <button class="btn primary" id="pv-go">Поехали</button>
+    <button class="btn ghost sm" id="pv-back">Назад</button>
+  </div>
+</section>
+
+<!-- =======================================================================
+     ЭКРАН 4 — ТРЕНИРОВКА
+     ======================================================================= -->
+<section class="screen" id="sc-work">
+  <div class="body">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+      <div class="pbar" style="flex:1"><i id="w-bar"></i></div>
+      <span class="tiny muted" id="w-pos" style="flex:0 0 auto;font-variant-numeric:tabular-nums">1/6</span>
+    </div>
+    <div id="w-stage"></div>
+  </div>
+  <div class="foot" id="w-foot"></div>
+</section>
+
+<!-- =======================================================================
+     ЭКРАН 5 — ЗАВЕРШЕНИЕ
+     ======================================================================= -->
+<section class="screen" id="sc-done">
+  <div class="body">
+    <div class="big-ok"><svg viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6.5"/></svg></div>
+    <h1 style="font-size:28px;text-align:center">Тренировка завершена</h1>
+    <p class="muted tiny" style="text-align:center;margin:6px 0 0" id="d-sub">Верх A</p>
+    <div class="stats">
+      <div class="stat"><b id="d-time">0</b><span>минут</span></div>
+      <div class="stat"><b id="d-ex">0</b><span>упражнений</span></div>
+      <div class="stat"><b id="d-sets">0</b><span>подходов</span></div>
+    </div>
+    <div class="card" id="d-streak-card">
+      <div class="eyebrow" style="margin-bottom:6px">Серия</div>
+      <div id="d-streak" style="font-size:18px;font-weight:600"></div>
+    </div>
+  </div>
+  <div class="foot">
+    <button class="btn primary" id="d-next">Далее</button>
+  </div>
+</section>
+
+<!-- =======================================================================
+     МОДАЛКА НАСТРОЕК
+     ======================================================================= -->
+<div id="sheet">
+  <div>
+    <h2 style="font-size:20px;margin-bottom:14px">Настройки</h2>
+    <div class="eyebrow" style="margin-bottom:8px">Уровень</div>
+    <div id="set-lvl"></div>
+    <div style="height:8px"></div>
+    <div class="eyebrow" style="margin:14px 0 4px">Тренировка</div>
+    <button class="sw" id="set-warm" style="width:100%;text-align:left">
+      <span>
+        <b style="display:block;font-weight:600">Суставная разминка</b>
+        <span class="tiny muted">2–3 минуты перед основной частью</span>
+      </span>
+      <span class="tgl on"></span>
+    </button>
+    <button class="sw" id="set-sound" style="width:100%;text-align:left">
+      <span>
+        <b style="display:block;font-weight:600">Звуковой сигнал</b>
+        <span class="tiny muted">Пищит в конце отдыха и подхода</span>
+      </span>
+      <span class="tgl on"></span>
+    </button>
+    <div style="height:14px"></div>
+    <button class="btn ghost sm" id="set-reset">Начать цикл заново</button>
+    <div style="height:10px"></div>
+    <button class="btn primary" id="set-close">Готово</button>
+  </div>
+</div>
+
+<!-- окно подтверждения -->
+<div id="ask">
+  <div>
+    <div id="ask-t" style="font-size:17px;font-weight:600;line-height:1.35;margin-bottom:18px"></div>
+    <div class="btn-row">
+      <button class="btn sm" id="ask-no">Отмена</button>
+      <button class="btn sm primary" id="ask-yes">Да</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ==========================================================================
+   ЧАСТЬ 1. ХРАНИЛИЩЕ
+   ========================================================================== */
+var KEY = "homegym.v1";
+var S = {
+  level: null,          // 'mid' | 'adv' | 'hard'
+  day: 1,               // 1..8 — текущий день цикла
+  warmup: true,
+  sound: true,
+  streak: 0,
+  lastActive: null,     // 'YYYY-MM-DD' последнего засчитанного дня
+  lastSeen: null,       // 'YYYY-MM-DD' последнего открытия приложения
+  history: []           // [{date, type, min, sets}]
+};
+function load(){
+  try{
+    var raw = localStorage.getItem(KEY);
+    if(raw){ var o = JSON.parse(raw); for(var k in S){ if(o[k] !== undefined) S[k] = o[k]; } }
+  }catch(e){ /* приватный режим или повреждённые данные — работаем с дефолтами */ }
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+}
+function today(){
+  var d = new Date(), p = function(n){ return (n<10?"0":"")+n; };
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());
+}
+function daysBetween(a,b){
+  return Math.round((new Date(b+"T00:00:00") - new Date(a+"T00:00:00"))/86400000);
+}
+
+/* ==========================================================================
+   ЧАСТЬ 2. УРОВНИ И ОТДЫХ
+
+   Пользователь не вводит повторы руками: схема берётся из данных упражнения
+   по ключу текущего уровня.
+   ========================================================================== */
+var LEVELS = [
+  {k:"mid",  n:"Средний",      d:"3 подхода, базовые варианты упражнений, отдых 60 сек"},
+  {k:"adv",  n:"Продвинутый",  d:"4 подхода, усложнённые варианты, отдых 75 сек"},
+  {k:"hard", n:"Хардкор",      d:"4–5 подходов, тяжёлые варианты, отдых 90 сек"}
+];
+// Время отдыха: базовые многосуставные дольше, кор — короче, иначе не влезаем в 60 минут
+var REST = {
+  base:{mid:60, adv:75, hard:90},
+  aux: {mid:60, adv:60, hard:75},
+  calf:{mid:45, adv:45, hard:55},   // голень восстанавливается быстро
+  core:{mid:45, adv:45, hard:60}
+};
+function levelName(k){ for(var i=0;i<LEVELS.length;i++){ if(LEVELS[i].k===k) return LEVELS[i].n; } return "—"; }
+
+/* ==========================================================================
+   ЧАСТЬ 3. SVG-АНИМАЦИИ
+
+   Человечек собирается из одного <path> (торс + 2 ноги + 2 руки) и <circle>
+   для головы. Две позы (старт/финиш) имеют одинаковую структуру команд, что
+   позволяет морфить их через SMIL <animate attributeName="d">.
+   Пауза на отдыхе — svg.pauseAnimations(), что для SMIL работает в Safari.
+   ========================================================================== */
+function P(a){ return a[0]+" "+a[1]; }
+// Собирает d-строку скелета из набора суставов
+function fig(p){
+  var kn2 = p.kn2 || [p.kn[0]+3, p.kn[1]-4];
+  var ft2 = p.ft2 || [p.ft[0]+3, p.ft[1]];
+  var el2 = p.el2 || [p.el[0]+3, p.el[1]+3];
+  var hd2 = p.hd2 || [p.hd[0]+3, p.hd[1]];
+  return "M"+P(p.sh)+" L"+P(p.hip)+" L"+P(p.kn)+" L"+P(p.ft)+
+         " M"+P(p.hip)+" L"+P(kn2)+" L"+P(ft2)+
+         " M"+P(p.sh)+" L"+P(p.el)+" L"+P(p.hd)+
+         " M"+P(p.sh)+" L"+P(el2)+" L"+P(hd2);
+}
+var GROUND = '<path class="prop" d="M6 90 L114 90"/>';
+// Каждый архетип: две позы + статичный реквизит (пол, стена, стул, ступенька, косяк)
+var ANIM = {
+  /* горизонтальный жим от пола */
+  push:{ dur:1.8, extra:GROUND, a:{head:[38,46],sh:[46,54],hip:[72,66],kn:[90,76],ft:[108,88],el:[40,71],hd:[34,88]},
+                                b:{head:[38,66],sh:[46,74],hip:[72,78],kn:[90,83],ft:[108,88],el:[57,78],hd:[34,88]} },
+  /* обратные отжимания от стула */
+  dips:{ dur:1.9, extra:GROUND+'<path class="prop" d="M24 62 L48 62 M26 62 L26 90 M46 62 L46 90"/>',
+         a:{head:[58,28],sh:[52,40],hip:[56,66],kn:[78,66],ft:[96,88],el:[42,51],hd:[36,62]},
+         b:{head:[58,46],sh:[52,58],hip:[56,78],kn:[78,74],ft:[96,88],el:[46,71],hd:[36,62]} },
+  /* приседания */
+  squat:{dur:2.0, extra:GROUND, a:{head:[58,18],sh:[58,30],hip:[58,56],kn:[58,73],ft:[56,90],el:[66,41],hd:[74,35]},
+                                b:{head:[53,34],sh:[53,46],hip:[47,66],kn:[66,75],ft:[56,90],el:[64,55],hd:[78,52]} },
+  /* выпад / болгарский сплит-присед */
+  lunge:{dur:2.0, extra:GROUND+'<path class="prop" d="M78 74 L104 74 M80 74 L80 90 M102 74 L102 90"/>',
+         a:{head:[48,18],sh:[48,30],hip:[48,56],kn:[44,73],ft:[42,90],kn2:[64,64],ft2:[80,72],el:[48,42],hd:[48,52]},
+         b:{head:[48,30],sh:[48,42],hip:[48,66],kn:[42,78],ft:[42,90],kn2:[70,78],ft2:[80,72],el:[48,54],hd:[48,64]} },
+  /* зашагивания на возвышение */
+  stepup:{dur:2.2, extra:GROUND+'<path class="prop" d="M58 70 L110 70 M60 70 L60 90 M108 70 L108 90"/>',
+          a:{head:[38,24],sh:[38,36],hip:[38,60],kn:[38,76],ft:[36,90],kn2:[56,64],ft2:[70,70],el:[38,48],hd:[38,58]},
+          b:{head:[66,12],sh:[66,24],hip:[66,48],kn:[70,60],ft:[76,70],kn2:[54,56],ft2:[48,62],el:[66,36],hd:[66,46]} },
+  /* присед у стены (изометрия + «дыхание») */
+  wallsit:{dur:2.6, extra:GROUND+'<path class="prop" d="M84 10 L84 90"/>',
+           a:{head:[76,32],sh:[74,44],hip:[74,66],kn:[48,66],ft:[48,90],el:[66,56],hd:[58,62]},
+           b:{head:[76,34],sh:[74,46],hip:[74,67],kn:[48,67],ft:[48,90],el:[66,58],hd:[58,64]} },
+  /* ягодичный мостик */
+  bridge:{dur:2.0, extra:GROUND,
+          a:{head:[24,80],sh:[34,84],hip:[60,84],kn:[76,72],ft:[88,90],el:[44,88],hd:[54,90]},
+          b:{head:[24,80],sh:[34,84],hip:[60,62],kn:[76,68],ft:[88,90],el:[44,88],hd:[54,90]} },
+  /* наклон в тазобедренном: румынская тяга / гуд-морнинг */
+  hinge:{dur:2.4, extra:GROUND,
+         a:{head:[58,18],sh:[58,30],hip:[58,56],kn:[58,73],ft:[56,90],kn2:[61,69],ft2:[59,90],el:[58,42],hd:[58,52]},
+         b:{head:[32,40],sh:[42,40],hip:[62,54],kn:[62,73],ft:[60,90],kn2:[80,48],ft2:[98,42],el:[42,52],hd:[42,62]} },
+  /* сгибание ног лёжа со скольжением */
+  legcurl:{dur:2.1, extra:GROUND,
+           a:{head:[20,82],sh:[30,84],hip:[56,68],kn:[76,68],ft:[96,90],el:[38,88],hd:[48,90]},
+           b:{head:[20,82],sh:[30,84],hip:[56,62],kn:[70,64],ft:[74,88],el:[38,88],hd:[48,90]} },
+  /* горизонтальная тяга в дверном проёме */
+  row:{ dur:2.0, extra:GROUND+'<path class="prop" d="M16 8 L16 90"/>',
+        a:{head:[38,30],sh:[46,38],hip:[64,58],kn:[78,73],ft:[90,90],el:[31,33],hd:[18,28]},
+        b:{head:[29,32],sh:[37,40],hip:[59,60],kn:[75,75],ft:[90,90],el:[26,43],hd:[18,28]} },
+  /* щучьи отжимания */
+  pike:{dur:2.0, extra:GROUND,
+        a:{head:[34,62],sh:[44,56],hip:[70,30],kn:[86,58],ft:[102,90],el:[36,72],hd:[28,90]},
+        b:{head:[32,80],sh:[42,72],hip:[70,34],kn:[86,60],ft:[102,90],el:[51,80],hd:[28,90]} },
+  /* супермен / Y-T-W лёжа */
+  superman:{dur:2.2, extra:GROUND,
+            a:{head:[34,80],sh:[44,82],hip:[72,82],kn:[86,84],ft:[100,86],el:[32,84],hd:[20,86]},
+            b:{head:[32,68],sh:[44,76],hip:[72,82],kn:[86,76],ft:[100,66],el:[28,70],hd:[16,62]} },
+  /* планка (статика + дыхание) */
+  plank:{dur:2.8, extra:GROUND,
+         a:{head:[34,50],sh:[44,58],hip:[72,68],kn:[90,78],ft:[108,90],el:[38,74],hd:[34,90]},
+         b:{head:[34,52],sh:[44,60],hip:[72,69],kn:[90,79],ft:[108,90],el:[38,75],hd:[34,90]} },
+  /* боковая планка */
+  sideplank:{dur:2.8, extra:GROUND,
+             a:{head:[28,42],sh:[38,48],hip:[70,66],kn:[88,76],ft:[106,86],el:[38,32],hd:[38,16],el2:[34,64],hd2:[30,86]},
+             b:{head:[28,40],sh:[38,46],hip:[70,63],kn:[88,74],ft:[106,86],el:[38,30],hd:[38,14],el2:[34,62],hd2:[30,86]} },
+  /* hollow hold / мёртвый жук */
+  hollow:{dur:2.4, extra:GROUND,
+          a:{head:[30,68],sh:[40,72],hip:[66,80],kn:[82,70],ft:[96,62],el:[24,62],hd:[14,58]},
+          b:{head:[30,72],sh:[40,76],hip:[66,80],kn:[82,76],ft:[96,70],el:[24,66],hd:[14,62]} },
+  /* отжимания «лучник»: корпус уходит вниз к одной руке, вторая выпрямляется */
+  archer:{dur:2.2, extra:GROUND,
+          a:{head:[60,42],sh:[60,54],hip:[60,70],kn:[66,80],ft:[74,90],kn2:[66,78],ft2:[70,90],el:[40,70],hd:[20,88],el2:[80,70],hd2:[100,88]},
+          b:{head:[42,60],sh:[45,70],hip:[58,76],kn:[66,82],ft:[74,90],kn2:[66,80],ft2:[70,90],el:[30,81],hd:[20,88],el2:[72,79],hd2:[100,88]} },
+  /* подъёмы на носки на возвышении */
+  calf:{dur:1.8, extra:GROUND+'<path class="prop" d="M40 76 L80 76 M42 76 L42 90 M78 76 L78 90"/>',
+        a:{head:[60,20],sh:[60,32],hip:[60,54],kn:[60,66],ft:[60,76],el:[60,44],hd:[60,56]},
+        b:{head:[60,10],sh:[60,22],hip:[60,44],kn:[60,58],ft:[63,76],el:[60,34],hd:[60,46]} },
+  /* подъём ног лёжа */
+  legraise:{dur:2.2, extra:GROUND,
+            a:{head:[20,80],sh:[32,84],hip:[60,84],kn:[78,84],ft:[96,84],el:[24,88],hd:[14,90]},
+            b:{head:[20,80],sh:[32,84],hip:[60,84],kn:[72,62],ft:[76,42],el:[24,88],hd:[14,90]} },
+  /* складка (V-up) */
+  vup:{dur:2.2, extra:GROUND,
+       a:{head:[24,78],sh:[36,84],hip:[62,84],kn:[80,84],ft:[98,84],el:[24,76],hd:[10,70]},
+       b:{head:[38,56],sh:[46,68],hip:[62,84],kn:[78,62],ft:[88,42],el:[46,52],hd:[56,44]} },
+  /* отведение бедра в упоре */
+  kick:{dur:2.1, extra:GROUND,
+        a:{head:[24,56],sh:[34,60],hip:[70,60],kn:[70,78],ft:[64,90],kn2:[82,66],ft2:[94,76],el:[32,75],hd:[30,90]},
+        b:{head:[24,56],sh:[34,60],hip:[70,60],kn:[70,78],ft:[64,90],kn2:[86,54],ft2:[102,46],el:[32,75],hd:[30,90]} }
+};
+// Собирает готовый <svg> с SMIL-анимацией между позами a -> b -> a
+function animSVG(key, cls){
+  var A = ANIM[key] || ANIM.plank;
+  var d = fig(A.a)+";"+fig(A.b)+";"+fig(A.a);
+  var hx = A.a.head[0]+";"+A.b.head[0]+";"+A.a.head[0];
+  var hy = A.a.head[1]+";"+A.b.head[1]+";"+A.a.head[1];
+  var t = 'dur="'+A.dur+'s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.42 0 0.58 1;0.42 0 0.58 1"';
+  return '<div class="anim '+(cls||"")+'"><svg viewBox="0 0 120 100" preserveAspectRatio="xMidYMid meet">'+
+    (A.extra||"")+
+    '<path class="fig" d="'+fig(A.a)+'"><animate attributeName="d" values="'+d+'" '+t+'/></path>'+
+    '<circle class="head" r="8" cx="'+A.a.head[0]+'" cy="'+A.a.head[1]+'">'+
+      '<animate attributeName="cx" values="'+hx+'" '+t+'/>'+
+      '<animate attributeName="cy" values="'+hy+'" '+t+'/>'+
+    '</circle></svg></div>';
+}
+
+/* ==========================================================================
+   ЧАСТЬ 4. ПРОГРАММА
+
+   Цикл 8 дней. Каждая тренировка: 6 упражнений + растяжка.
+   type: "reps" (схема «подходы × повторы») либо "time" (обратный отсчёт).
+   side: true — выполняется на каждую сторону.
+   cat:  base | aux | core — определяет длину отдыха.
+   ========================================================================== */
+var CYCLE = ["upperA","lowerA","rest","rest","upperB","lowerB","rest","rest"];
+
+var WARMUP = [
+  {n:"Вращения головой и плечами", s:25},
+  {n:"Круги руками вперёд и назад", s:25},
+  {n:"Вращения тазом", s:25},
+  {n:"Наклоны к носкам с махом рук", s:25},
+  {n:"Приседания в половину амплитуды", s:30},
+  {n:"Махи ногой вперёд-назад", s:30}
+];
+
+var DAYS = {
+/* ---------------------------------------------------------------- ВЕРХ A */
+upperA:{
+  title:"Верх A", sub:"Грудь, трицепс, бицепс, кор",
+  ex:[
+    {anim:"push", cat:"base", type:"reps",
+     name:{mid:"Отжимания с колен", adv:"Отжимания классические", hard:"Отжимания, ноги на возвышении"},
+     sets:{mid:3,adv:4,hard:5}, reps:{mid:12,adv:14,hard:12},
+     tech:["Ладони чуть шире плеч, пальцы вперёд.","Корпус в одну линию от пяток до макушки, таз не проваливается.","Опускайся до 3–5 см от пола, локти под ~45° к телу."],
+     err:["Локти разведены в стороны на 90° — убивает плечевой сустав.","Таз поднят «домиком» или провисает вниз."]},
+
+    {anim:"push", cat:"aux", type:"reps",
+     name:{mid:"Отжимания широким хватом с колен", adv:"Отжимания широким хватом", hard:"Широкий хват, ноги на возвышении"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:10,adv:12,hard:10},
+     tech:["Ладони на полторы ширины плеч.","Вниз медленно за 2 секунды, вверх — мощно.","Грудь ведёт движение, а не голова."],
+     err:["Слишком широкий хват и короткая амплитуда.","Голова тянется к полу раньше груди."]},
+
+    {anim:"push", cat:"aux", type:"reps",
+     name:{mid:"Отжимания узким хватом с колен", adv:"Отжимания узким хватом", hard:"Алмазные отжимания"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:8,adv:10,hard:10},
+     tech:["Ладони под грудью; на хардкоре большие и указательные пальцы образуют ромб.","Локти скользят вдоль корпуса назад.","Внизу коснись грудью кистей."],
+     err:["Локти разъезжаются в стороны — нагрузка уходит с трицепса.","Таз подаётся вверх, чтобы было легче."]},
+
+    {anim:"dips", cat:"aux", type:"reps",
+     name:{mid:"Обратные отжимания от стула, ноги согнуты", adv:"Обратные отжимания от стула, ноги прямые", hard:"Обратные отжимания, ноги на втором стуле"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:12,adv:14,hard:12},
+     tech:["Ладони на краю сиденья пальцами вперёд, таз у самого стула.","Опускайся до прямого угла в локте, не глубже.","Плечи тяни вниз от ушей."],
+     err:["Таз уезжает вперёд от стула — нагрузка уходит в плечи.","Слишком глубоко вниз — травмоопасно для передней дельты."]},
+
+    {anim:"archer", cat:"aux", type:"reps", side:true,
+     name:{mid:"Отжимания «лучник» с колен", adv:"Отжимания «лучник»", hard:"Отжимания «лучник» с паузой 2 сек"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:6,adv:8,hard:8},
+     tech:["Руки заметно шире плеч, ладони развёрнуты наружу.","Опускайся к одной руке, сгибая её; вторая выпрямляется в сторону.","Прямая рука помогает ровно настолько, чтобы дожать — не больше."],
+     err:["Таз разворачивается вслед за корпусом вместо движения строго вниз.","Прямая рука сгибается — нагрузка делится пополам и смысл теряется."],
+     note:"Подводка к отжиманию на одной руке. Если тяжело — сокращай ширину постановки рук, а не амплитуду."},
+
+    {anim:"legraise", cat:"core", type:"reps",
+     name:{mid:"Подъём согнутых ног лёжа", adv:"Подъём прямых ног лёжа", hard:"Подъём ног с отрывом таза"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:15,adv:14,hard:12},
+     tech:["Лёжа на спине, ладони под ягодицами или вдоль тела.","Поясница прижата к полу всю амплитуду.","Опускай ноги медленно; внизу не клади пятки на пол."],
+     err:["Поясница отрывается от пола — укороти амплитуду, а не наоборот.","Рывок бёдрами и инерция вместо работы пресса."]},
+
+    {anim:"plank", cat:"core", type:"time",
+     name:{mid:"Планка с касанием плеч", adv:"Планка с касанием плеч", hard:"Планка с касанием плеч, стопы вместе"},
+     sets:{mid:3,adv:4,hard:4}, dur:{mid:40,adv:55,hard:70},
+     tech:["Упор на прямых руках, ноги шире плеч для устойчивости.","Касайся ладонью противоположного плеча, таз не вращается.","Пресс и ягодицы в напряжении всё время."],
+     err:["Таз виляет из стороны в сторону.","Задержка дыхания."]}
+  ],
+  stretch:[
+    {n:"Растяжка груди в дверном проёме", s:40},
+    {n:"Трицепс за головой", s:30, side:true},
+    {n:"Бицепс и грудь у стены", s:30, side:true},
+    {n:"Кошка-корова", s:40},
+    {n:"Поза ребёнка с вытяжением", s:40},
+    {n:"Скручивание лёжа на спине", s:30, side:true}
+  ]
+},
+/* ---------------------------------------------------------------- НИЗ A */
+lowerA:{
+  title:"Низ A", sub:"Квадрицепс, ягодицы, кор",
+  ex:[
+    {anim:"squat", cat:"base", type:"reps",
+     name:{mid:"Приседания", adv:"Приседания с паузой 2 сек внизу", hard:"Приседания с выпрыгиванием"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:20,adv:16,hard:12},
+     tech:["Стопы на ширине плеч, носки чуть наружу.","Таз назад и вниз, колени идут строго по линии стоп.","Бёдра до параллели с полом или ниже, спина прямая."],
+     err:["Колени заваливаются внутрь.","Пятки отрываются от пола — подложи под них книгу."]},
+
+    {anim:"lunge", cat:"base", type:"reps", side:true,
+     name:{mid:"Выпады назад", adv:"Болгарские сплит-приседы (нога на стуле)", hard:"Болгарские сплит-приседы с паузой 2 сек"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:12,adv:10,hard:10},
+     tech:["Задняя нога носком на стуле или диване, передняя в 60–70 см от опоры.","Опускайся вертикально вниз, колено задней ноги к полу.","Вес на пятке передней ноги."],
+     err:["Передняя стопа слишком близко к опоре — колено уходит далеко за носок.","Корпус заваливается вперёд."]},
+
+    {anim:"stepup", cat:"aux", type:"reps", side:true,
+     name:{mid:"Зашагивания на возвышение", adv:"Зашагивания с подъёмом колена", hard:"Зашагивания на высокую опору с паузой"},
+     sets:{mid:3,adv:4,hard:3}, reps:{mid:12,adv:12,hard:10},
+     tech:["Высота опоры — примерно до колена.","Полностью выпрямляйся наверху, толкайся пяткой опорной ноги.","Опускайся медленно, не падай вниз."],
+     err:["Отталкивание задней ногой от пола вместо работы передней.","Колено заваливается внутрь при подъёме."]},
+
+    {anim:"wallsit", cat:"aux", type:"time",
+     name:{mid:"Присед у стены", adv:"Присед у стены", hard:"Присед у стены, руки вверх"},
+     sets:{mid:3,adv:4,hard:4}, dur:{mid:45,adv:60,hard:65},
+     tech:["Спина плотно прижата к стене, бёдра параллельны полу.","Колени строго над пятками, угол 90°.","Руки не опираются на бёдра."],
+     err:["Таз сползает вверх по стене.","Колени выходят далеко за носки."]},
+
+    {anim:"bridge", cat:"aux", type:"reps",
+     name:{mid:"Ягодичный мостик", adv:"Ягодичный мостик с паузой 2 сек", hard:"Ягодичный мостик, стопы на возвышении"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:20,adv:18,hard:15},
+     tech:["Лопатки на полу, стопы стоят под коленями.","Толкайся пятками, поднимай таз до линии колени — таз — плечи.","Сжимай ягодицы в верхней точке."],
+     err:["Прогиб в пояснице вместо работы ягодиц.","Стопы слишком далеко — включается бицепс бедра."]},
+
+    {anim:"calf", cat:"calf", type:"reps",
+     name:{mid:"Подъёмы на носки на возвышении", adv:"Подъёмы на носки с паузой 2 сек", hard:"Подъёмы на носки с паузой 3 сек"},
+     sets:{mid:3,adv:3,hard:4}, reps:{mid:20,adv:20,hard:18},
+     tech:["Носки на краю ступеньки или книги, пятки свободно опускаются ниже уровня опоры.","Вверх до предела, на самый кончик стопы, вниз — до полного растяжения.","Держись рукой за стену только для равновесия, не для помощи."],
+     err:["Короткая амплитуда — пятка не уходит ниже опоры.","Пружинящие рывки вместо контролируемого движения."]},
+
+    {anim:"hollow", cat:"core", type:"time",
+     name:{mid:"Мёртвый жук", adv:"Мёртвый жук", hard:"Мёртвый жук с прямыми ногами"},
+     sets:{mid:3,adv:4,hard:4}, dur:{mid:45,adv:60,hard:60},
+     tech:["Поясница прижата к полу всё время.","Одновременно опускай противоположные руку и ногу.","Движение медленное, 2 секунды в каждую сторону."],
+     err:["Поясница отрывается от пола.","Слишком быстрый темп."]}
+  ],
+  stretch:[
+    {n:"Растяжка квадрицепса стоя", s:30, side:true},
+    {n:"Выпад с опусканием колена", s:35, side:true},
+    {n:"Наклон к прямым ногам сидя", s:40},
+    {n:"Поза голубя", s:35, side:true},
+    {n:"Бабочка (приводящие)", s:40},
+    {n:"Скручивание лёжа на спине", s:30, side:true}
+  ]
+},
+/* ---------------------------------------------------------------- ВЕРХ B */
+upperB:{
+  title:"Верх B", sub:"Спина, плечи, кор",
+  ex:[
+    {anim:"row", cat:"base", type:"reps",
+     name:{mid:"Тяга в дверном проёме двумя руками", adv:"Тяга в дверном проёме одной рукой (по очереди)", hard:"Тяга одной рукой с глубоким отклонением"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:14,adv:12,hard:12},
+     tech:["Встань лицом к проёму, возьмись за косяк на уровне груди.","Отклонись назад на прямых руках, корпус в одну жёсткую линию.","Подтяни себя к проёму, сводя лопатки — грудь к косяку."],
+     err:["Тянешь только руками, не сводя лопатки.","Таз провисает — корпус перестаёт быть жёстким."],
+     note:"Чем дальше ставишь стопы и ниже отклоняешься, тем тяжелее. Если дома есть устойчивый стол — австралийские подтягивания под ним будут эффективнее."},
+
+    {anim:"pike", cat:"base", type:"reps",
+     name:{mid:"Щучьи отжимания с пола", adv:"Щучьи отжимания, ноги на возвышении", hard:"Отжимания в стойке у стены"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:10,adv:10,hard:8},
+     tech:["Таз высоко вверх, тело «домиком», руки чуть шире плеч.","Опускайся макушкой к полу между ладонями.","Локти назад под ~45°, не в стороны."],
+     err:["Таз опускается — упражнение превращается в обычные отжимания.","Голова уходит вперёд от линии ладоней."]},
+
+    {anim:"superman", cat:"aux", type:"reps",
+     name:{mid:"Обратная разводка Y-T-W лёжа", adv:"Y-T-W с удержанием 2 сек", hard:"Y-T-W с удержанием 3 сек"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:8,adv:10,hard:12},
+     tech:["Лёжа на животе, лоб у пола, руки прямые.","Подними руки буквой Y, затем в стороны T, затем согни в W — это один цикл.","Движение за счёт лопаток, не за счёт поясницы."],
+     err:["Поднимается грудь и поясница вместо лопаток.","Плечи подтягиваются к ушам."]},
+
+    {anim:"superman", cat:"aux", type:"time",
+     name:{mid:"Супермен", adv:"Супермен с удержанием 3 сек", hard:"Супермен диагональный"},
+     sets:{mid:3,adv:4,hard:4}, dur:{mid:40,adv:50,hard:60},
+     tech:["Лёжа на животе одновременно оторви руки, грудь и ноги.","Шея продолжает линию позвоночника, взгляд в пол.","Тянись руками вперёд, носками назад."],
+     err:["Запрокидывание головы назад.","Рывки вверх-вниз вместо плавного удержания."]},
+
+    {anim:"plank", cat:"aux", type:"time",
+     name:{mid:"Планка с протяжкой руки", adv:"Планка с протяжкой руки", hard:"Планка с протяжкой, стопы вместе"},
+     sets:{mid:3,adv:4,hard:4}, dur:{mid:40,adv:55,hard:60},
+     tech:["Планка на прямых руках, стопы шире плеч.","Вытягивай руку вперёд и задерживай на 2 секунды.","Таз неподвижен, не разворачивается."],
+     err:["Таз проваливается при выносе руки.","Слишком узкая постановка стоп — теряешь равновесие."]},
+
+    {anim:"vup", cat:"core", type:"reps",
+     name:{mid:"Полускладка, руки к коленям", adv:"Складка (V-up)", hard:"Складка с задержкой 2 сек вверху"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:12,adv:12,hard:10},
+     tech:["Старт лёжа на спине, руки вытянуты за головой, ноги прямые.","Одновременно поднимай корпус и ноги, тянись ладонями к стопам.","Опускайся подконтрольно, не роняй корпус на пол."],
+     err:["Мах руками вместо подъёма за счёт пресса.","Согнутые колени в продвинутом варианте — нагрузка падает."]},
+
+    {anim:"sideplank", cat:"core", type:"time", side:true,
+     name:{mid:"Боковая планка с колена", adv:"Боковая планка", hard:"Боковая планка с подъёмом ноги"},
+     sets:{mid:3,adv:4,hard:4}, dur:{mid:30,adv:45,hard:40},
+     tech:["Локоть строго под плечом, корпус в одну линию.","Таз вверх, не провисает к полу.","Свободная рука на поясе или вытянута вверх."],
+     err:["Таз опускается вниз.","Плечо «тонет» — не держишь опорную лопатку."]}
+  ],
+  stretch:[
+    {n:"Растяжка широчайших у стены", s:40},
+    {n:"Задняя дельта поперёк груди", s:30, side:true},
+    {n:"Плечо в дверном проёме", s:35, side:true},
+    {n:"Кошка-корова", s:40},
+    {n:"Поза ребёнка с рукой в сторону", s:35, side:true},
+    {n:"Вытяжение шеи вбок", s:25, side:true}
+  ]
+},
+/* ---------------------------------------------------------------- НИЗ B */
+lowerB:{
+  title:"Низ B", sub:"Задняя поверхность бедра, ягодицы, кор",
+  ex:[
+    {anim:"hinge", cat:"base", type:"reps", side:true,
+     name:{mid:"Румынская тяга на одной ноге с опорой рукой", adv:"Румынская тяга на одной ноге", hard:"Румынская тяга на одной ноге с паузой 2 сек"},
+     sets:{mid:3,adv:4,hard:5}, reps:{mid:12,adv:12,hard:10},
+     tech:["Наклоняйся вперёд, отводя свободную ногу назад — корпус и нога в одну линию.","Опорное колено чуть согнуто, таз не разворачивается.","Лови натяжение задней поверхности опорной ноги."],
+     err:["Круглая спина вместо наклона в тазобедренном суставе.","Разворот таза наружу."]},
+
+    {anim:"legcurl", cat:"base", type:"reps",
+     name:{mid:"Сгибание ног со скольжением, двумя ногами", adv:"Скольжение с разгибанием 4 сек", hard:"Сгибание ног со скольжением на одной ноге"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:12,adv:10,hard:8},
+     tech:["Лёжа на спине, пятки на полотенце, таз поднят в мостик.","Скользи пятками от себя, удерживая таз вверху.","Возвращай пятки, сгибая колени, таз не опускай."],
+     err:["Таз падает на пол при разгибании.","Слишком быстрый темп — нагрузка пропадает."],
+     note:"Нужен гладкий пол и полотенце (или носки на ламинате). На ковре замени мостиком с шагом пяток от себя."},
+
+    {anim:"bridge", cat:"aux", type:"reps",
+     name:{mid:"Мостик со спиной на диване", adv:"Мостик со спиной на диване, пауза 2 сек", hard:"Одноногий мостик со спиной на диване"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:15,adv:15,hard:10},
+     tech:["Лопатки на краю дивана, стопы под коленями.","Таз до линии колени — таз — плечи, подбородок к груди.","Сжимай ягодицы наверху 1–2 секунды."],
+     err:["Переразгибание в пояснице в верхней точке.","Опора шеей, а не лопатками."]},
+
+    {anim:"kick", cat:"aux", type:"reps", side:true,
+     name:{mid:"Отведение бедра в упоре, нога согнута", adv:"Отведение бедра с прямой ногой", hard:"Отведение бедра с паузой 2 сек"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:15,adv:15,hard:10},
+     tech:["Упор на коленях и предплечьях, спина нейтральная.","Толкай пяткой в потолок, не прогибая поясницу.","Амплитуда до линии корпуса, не выше."],
+     err:["Прогиб в пояснице вместо работы ягодицы.","Разворот таза в сторону рабочей ноги."]},
+
+    {anim:"hinge", cat:"aux", type:"reps",
+     name:{mid:"Гуд-морнинг стоя", adv:"Гуд-морнинг с паузой 2 сек", hard:"Гуд-морнинг на одной ноге"},
+     sets:{mid:3,adv:4,hard:4}, reps:{mid:15,adv:15,hard:12},
+     tech:["Руки за головой, стопы на ширине таза.","Таз назад, наклон корпуса до параллели с полом.","Колени мягкие, спина прямая всю амплитуду."],
+     err:["Приседание вместо наклона в тазобедренном суставе.","Округление поясницы в нижней точке."]},
+
+    {anim:"calf", cat:"calf", type:"reps", side:true,
+     name:{mid:"Подъёмы на носок одной ноги с опорой", adv:"Подъёмы на носок одной ноги", hard:"Подъёмы на носок с паузой 2 сек"},
+     sets:{mid:3,adv:3,hard:3}, reps:{mid:10,adv:12,hard:12},
+     tech:["Носок на краю возвышения, вторая нога на весу.","Пятка уходит ниже опоры, вверх — до упора на кончик стопы.","Рукой держись за стену только для баланса."],
+     err:["Перенос части веса на опорную руку.","Сгибание колена, чтобы дотянуться выше."],
+     note:"Односторонний вариант даёт икре нагрузку, недостижимую на двух ногах без веса. В Низе A они же работают двумя ногами — это разные акценты, оба нужны."},
+
+    {anim:"hollow", cat:"core", type:"time",
+     name:{mid:"Hollow hold с согнутыми ногами", adv:"Hollow hold", hard:"Hollow hold с покачиванием"},
+     sets:{mid:3,adv:4,hard:4}, dur:{mid:30,adv:45,hard:50},
+     tech:["Поясница прижата к полу, лопатки чуть оторваны.","Руки вдоль ушей, ноги прямые и низко.","Чем ниже ноги — тем тяжелее."],
+     err:["Поясница отрывается от пола.","Ноги подняты слишком высоко — нагрузка уходит."]}
+  ],
+  stretch:[
+    {n:"Наклон к прямым ногам стоя", s:40},
+    {n:"Бицепс бедра сидя", s:35, side:true},
+    {n:"Поза голубя", s:35, side:true},
+    {n:"Растяжка икры у стены", s:30, side:true},
+    {n:"Поза ребёнка", s:40},
+    {n:"Скручивание лёжа на спине", s:30, side:true}
+  ]
+}
+};
+
+/* ==========================================================================
+   ЧАСТЬ 5. ВСПОМОГАТЕЛЬНОЕ: СХЕМЫ И РАСЧЁТ ВРЕМЕНИ
+   ========================================================================== */
+function exName(ex){ return ex.name[S.level]; }
+function exSets(ex){ return ex.sets[S.level]; }
+function exRest(ex){ return REST[ex.cat][S.level]; }
+function exScheme(ex){
+  var s = exSets(ex);
+  var core = ex.type === "time" ? (s+" × "+ex.dur[S.level]+" сек") : (s+" × "+ex.reps[S.level]);
+  return core + (ex.side ? " (на каждую сторону)" : "");
+}
+// Оценка рабочего времени одного подхода: для «на время» — длительность,
+// для повторов — 3 сек на повтор. Стороны удваивают работу.
+function setWorkSec(ex){
+  var w = ex.type === "time" ? ex.dur[S.level] : ex.reps[S.level]*3;
+  return ex.side ? w*2 : w;
+}
+function stretchSec(day){
+  var t = 0, L = DAYS[day].stretch;
+  for(var i=0;i<L.length;i++){ t += L[i].s * (L[i].side?2:1); }
+  return t;
+}
+function warmSec(){
+  var t = 0; for(var i=0;i<WARMUP.length;i++) t += WARMUP[i].s; return t;
+}
+// Полная оценка тренировки в минутах — показывается в предпросмотре,
+// чтобы жёсткий лимит 60 минут был виден заранее, а не вскрывался в процессе.
+function estimateMin(day){
+  var t = 0, L = DAYS[day].ex;
+  for(var i=0;i<L.length;i++){
+    var ex = L[i], s = exSets(ex);
+    t += s*setWorkSec(ex) + (s-1)*exRest(ex);
+    if(i < L.length-1) t += exRest(ex);   // отдых перед следующим упражнением
+  }
+  t += stretchSec(day) + (S.warmup ? warmSec()+10 : 0);
+  return Math.round(t/60);
+}
+
+/* ==========================================================================
+   ЧАСТЬ 6. ЗВУК, ВИБРАЦИЯ, WAKE LOCK
+
+   iOS Safari не поддерживает navigator.vibrate — поэтому дублируем сигнал
+   вспышкой экрана. AudioContext разблокируется первым тапом пользователя.
+   ========================================================================== */
+var actx = null, wakeLock = null;
+function initAudio(){
+  try{
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    if(!actx) actx = new AC();
+    if(actx.state === "suspended") actx.resume();
+    // немой импульс — Safari считает контекст «разблокированным» только после звука
+    var g = actx.createGain(); g.gain.value = 0;
+    var o = actx.createOscillator(); o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + 0.01);
+  }catch(e){}
+}
+function beep(count){
+  if(!S.sound || !actx) return;
+  try{
+    for(var i=0;i<count;i++){
+      var t0 = actx.currentTime + i*0.2;
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(i === count-1 ? 1046 : 784, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.3, t0+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0+0.16);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t0); o.stop(t0+0.18);
+    }
+  }catch(e){}
+}
+function buzz(ms){
+  if(navigator.vibrate){ try{ navigator.vibrate(ms); }catch(e){} }
+  var f = document.getElementById("flash");
+  f.classList.add("go");
+  setTimeout(function(){ f.classList.remove("go"); }, 140);
+}
+function signal(n){ beep(n); buzz([80,60,80]); }
+async function lockScreen(){
+  try{ if("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); }catch(e){}
+}
+function unlockScreen(){
+  try{ if(wakeLock){ wakeLock.release(); wakeLock = null; } }catch(e){}
+}
+document.addEventListener("visibilitychange", function(){
+  if(document.visibilityState === "visible" && W.active && !wakeLock) lockScreen();
+});
+
+/* ==========================================================================
+   ЧАСТЬ 7. НАВИГАЦИЯ ПО ЭКРАНАМ
+   ========================================================================== */
+function show(id){
+  var all = document.querySelectorAll(".screen");
+  for(var i=0;i<all.length;i++) all[i].classList.remove("on");
+  document.getElementById(id).classList.add("on");
+  window.scrollTo(0,0);
+  var b = document.getElementById(id).querySelector(".body");
+  if(b) b.scrollTop = 0;
+}
+function $(id){ return document.getElementById(id); }
+
+/* Своё окно подтверждения. Нативный confirm() в Safari может быть
+   подавлен настройкой «Блокировать всплывающие окна»: обработчик
+   отрабатывает, диалог не показывается, молча возвращается false. */
+var askYes = null, askNo = null;
+function ask(text, yesLabel, onYes, onNo){
+  $("ask-t").textContent = text;
+  $("ask-yes").textContent = yesLabel || "Да";
+  askYes = onYes || null;
+  askNo  = onNo  || null;
+  $("ask").classList.add("on");
+}
+function askClose(run){
+  $("ask").classList.remove("on");
+  var y = askYes, n = askNo;
+  askYes = askNo = null;
+  if(run && y) y(); else if(!run && n) n();
+}
+$("ask-yes").onclick = function(){ askClose(true); };
+$("ask-no").onclick  = function(){ askClose(false); };
+$("ask").onclick = function(e){ if(e.target === this) askClose(false); };
+
+/* ==========================================================================
+   ЧАСТЬ 8. ЭКРАН ВЫБОРА УРОВНЯ
+   ========================================================================== */
+var pickedLevel = "adv";
+function renderLevelList(host, cur, onPick){
+  var h = "";
+  for(var i=0;i<LEVELS.length;i++){
+    var L = LEVELS[i];
+    h += '<button class="lvl'+(L.k===cur?" sel":"")+'" data-k="'+L.k+'"><b>'+L.n+'</b><span>'+L.d+'</span></button>';
+  }
+  host.innerHTML = h;
+  var bs = host.querySelectorAll(".lvl");
+  for(var j=0;j<bs.length;j++){
+    bs[j].onclick = function(){ onPick(this.getAttribute("data-k")); };
+  }
+}
+function initLevelScreen(){
+  // именованная функция, а не arguments.callee — в strict mode он запрещён
+  var pick = function(k){
+    pickedLevel = k;
+    renderLevelList($("lvl-list"), pickedLevel, pick);
+  };
+  renderLevelList($("lvl-list"), pickedLevel, pick);
+}
+$("lvl-go").onclick = function(){
+  initAudio();
+  S.level = pickedLevel; save();
+  initStartScreen(); show("sc-start");
+};
+
+/* ==========================================================================
+   ЧАСТЬ 8б. ВЫБОР СТАРТОВОЙ ТРЕНИРОВКИ
+
+   Цикл не переставляется — выбирается точка входа в него. Поэтому стартовать
+   можно с любого из четырёх тренировочных дней, а порядок остаётся прежним.
+   ========================================================================== */
+var START_OPTS = [
+  {day:1, k:"upperA"},
+  {day:2, k:"lowerA"},
+  {day:5, k:"upperB"},
+  {day:6, k:"lowerB"}
+];
+var pickedStart = 1;
+// Что идёт следом за выбранным днём — чтобы выбор был осознанным
+function afterText(day){
+  var out = [], d = day;
+  for(var i=0;i<3;i++){
+    d = d % 8 + 1;
+    out.push(CYCLE[d-1] === "rest" ? "отдых" : DAYS[CYCLE[d-1]].title);
+  }
+  return "дальше: " + out.join(" → ") + " …";
+}
+function renderStartList(){
+  var h = "";
+  for(var i=0;i<START_OPTS.length;i++){
+    var o = START_OPTS[i], d = DAYS[o.k];
+    h += '<button class="lvl'+(o.day===pickedStart?" sel":"")+'" data-d="'+o.day+'">'+
+           '<b>'+d.title+'</b>'+
+           '<span>'+d.sub+'<br>'+afterText(o.day)+'</span>'+
+         '</button>';
+  }
+  $("start-list").innerHTML = h;
+  var bs = $("start-list").querySelectorAll(".lvl");
+  for(var j=0;j<bs.length;j++){
+    bs[j].onclick = function(){ pickedStart = +this.getAttribute("data-d"); renderStartList(); };
+  }
+}
+function initStartScreen(){ renderStartList(); }
+$("start-go").onclick = function(){
+  initAudio();
+  S.day = pickedStart; save();
+  $("sheet").classList.remove("on");
+  renderToday(); show("sc-today");
+};
+
+/* ==========================================================================
+   ЧАСТЬ 9. ЭКРАН «СЕГОДНЯ»
+   ========================================================================== */
+function renderToday(){
+  var key = CYCLE[S.day-1];
+  var isRest = key === "rest";
+
+  $("t-cycle").textContent = "День "+S.day+" из 8";
+  $("t-title").textContent = isRest ? "Отдых" : DAYS[key].title;
+  $("t-lvl").textContent = levelName(S.level);
+  $("t-streak").textContent = "Серия: "+S.streak+" "+plural(S.streak,["день","дня","дней"]);
+  $("t-skip").textContent = autoSkipped
+      ? "Промотано дней отдыха: "+autoSkipped
+      : "";
+  $("t-skip").style.display = autoSkipped ? "" : "none";
+
+  // 8 точек цикла
+  var dh = "";
+  for(var i=1;i<=8;i++){
+    var c = "dot";
+    if(CYCLE[i-1] === "rest") c += " rest";
+    if(i < S.day) c += " done";
+    if(i === S.day) c += " now";
+    dh += '<div class="'+c+'"></div>';
+  }
+  $("t-dots").innerHTML = dh;
+
+  if(isRest){
+    $("t-content").innerHTML =
+      '<div class="card">'+
+        '<div class="eyebrow" style="margin-bottom:8px">День восстановления</div>'+
+        '<p class="tiny" style="margin:0 0 10px;color:#c6cedb">Мышцы растут не на тренировке, а между ними. Сегодня ничего силового.</p>'+
+        '<ul class="tech" style="margin:0">'+
+          '<li>Прогулка 20–40 минут в спокойном темпе.</li>'+
+          '<li>Лёгкая растяжка 5–10 минут: то, что болит сильнее всего.</li>'+
+          '<li>Вода и сон — важнее любой добавки.</li>'+
+          '<li>Если всё ещё сильно болит на второй день отдыха — в следующем цикле срежь один подход.</li>'+
+        '</ul>'+
+      '</div>';
+    $("t-foot").innerHTML = '<button class="btn primary" id="t-rest">Отметить день отдыха</button>';
+    $("t-rest").onclick = function(){
+      initAudio();
+      autoSkipped = 0;
+      markActive();
+      advanceDay();
+      renderToday();
+    };
+  } else {
+    var d = DAYS[key];
+    $("t-content").innerHTML =
+      '<div class="card">'+
+        '<div class="eyebrow" style="margin-bottom:6px">Сегодня работаем</div>'+
+        '<div style="font-size:17px;font-weight:600;margin-bottom:10px">'+d.sub+'</div>'+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+          '<span class="pill">'+d.ex.length+' упражнений</span>'+
+          '<span class="pill">≈ '+estimateMin(key)+' мин</span>'+
+          '<span class="pill">отдых '+REST.base[S.level]+' сек</span>'+
+        '</div>'+
+      '</div>';
+    $("t-foot").innerHTML =
+      '<button class="btn primary" id="t-start">Начать тренировку</button>'+
+      '<button class="btn ghost sm" id="t-pv">Посмотреть упражнения</button>';
+    $("t-start").onclick = function(){ initAudio(); startWorkout(key); };
+    $("t-pv").onclick = function(){ initAudio(); renderPreview(key); show("sc-preview"); };
+  }
+}
+function plural(n, f){
+  var n10 = n%10, n100 = n%100;
+  if(n10===1 && n100!==11) return f[0];
+  if(n10>=2 && n10<=4 && (n100<10 || n100>=20)) return f[1];
+  return f[2];
+}
+function advanceDay(){
+  S.day = S.day % 8 + 1;
+  S.lastSeen = today();
+  save();
+}
+
+/* Дни отдыха проматываются сами по календарю.
+
+   Зачем: цикл двигается только по действию пользователя, а в день отдыха
+   открывать приложение незачем. Без этого пара пропусков сдвигает цикл
+   относительно рабочего графика.
+
+   Тренировочный день при этом НИКОГДА не проматывается — он ждёт,
+   пока ты его не сделаешь. Возвращает число промотанных дней. */
+function autoAdvanceRest(){
+  var t = today();
+  if(!S.lastSeen){ S.lastSeen = t; save(); return 0; }
+  var gap = daysBetween(S.lastSeen, t);
+  if(gap <= 0){ return 0; }                    // тот же день или часы переведены назад
+  var moved = 0;
+  for(var i=0; i<gap; i++){
+    if(CYCLE[S.day-1] !== "rest") break;       // дошли до тренировки — остановились
+    S.day = S.day % 8 + 1;
+    moved++;
+  }
+  S.lastSeen = t; save();
+  return moved;
+}
+function markActive(){
+  var t = today();
+  if(S.lastActive === t) return;              // сегодня уже засчитали
+  if(S.lastActive && daysBetween(S.lastActive, t) === 1) S.streak++;
+  else S.streak = 1;
+  S.lastActive = t;
+  save();
+}
+
+/* ==========================================================================
+   ЧАСТЬ 10. ПРЕДПРОСМОТР
+   ========================================================================== */
+var pvKey = null;
+function renderPreview(key){
+  pvKey = key;
+  var d = DAYS[key];
+  $("pv-title").textContent = d.title;
+  $("pv-time").textContent = "≈ "+estimateMin(key)+" мин";
+  $("pv-count").textContent = d.ex.length+" упражнений";
+  $("pv-rest").textContent = "Отдых "+REST.base[S.level]+" сек";
+
+  var h = "";
+  if(S.warmup){
+    h += '<div class="pv"><div class="i">0</div><div class="t"><b>Суставная разминка</b>'+
+         '<span>'+WARMUP.length+' движения</span></div><div class="s">'+Math.round(warmSec()/60*10)/10+' мин</div></div>';
+  }
+  for(var i=0;i<d.ex.length;i++){
+    var ex = d.ex[i];
+    h += '<div class="pv"><div class="i">'+(i+1)+'</div><div class="t"><b>'+exName(ex)+'</b>'+
+         '<span>'+catName(ex.cat)+' · отдых '+exRest(ex)+' сек</span></div>'+
+         '<div class="s">'+(ex.type==="time" ? exSets(ex)+"×"+ex.dur[S.level]+"с" : exSets(ex)+"×"+ex.reps[S.level])+'</div></div>';
+  }
+  $("pv-list").innerHTML = h;
+
+  var st = d.stretch.map(function(p){ return p.n + (p.side?" (обе стороны)":""); }).join(" · ");
+  $("pv-stretch").textContent = st + " — всего ≈ "+Math.round(stretchSec(key)/60)+" мин.";
+}
+function catName(c){
+  if(c === "base") return "базовое";
+  if(c === "core") return "пресс и кор";
+  if(c === "calf") return "икры";
+  return "вспомогательное";
+}
+$("pv-back").onclick = function(){ show("sc-today"); };
+$("pv-go").onclick  = function(){ startWorkout(pvKey); };
+
+/* ==========================================================================
+   ЧАСТЬ 11. ДВИЖОК ТРЕНИРОВКИ
+
+   Тренировка разворачивается в плоский список шагов. Это даёт честный
+   прогресс-бар и простую навигацию «вперёд».
+     warm    — движение разминки (обратный отсчёт, авто-переход)
+     work    — рабочий подход (повторы по кнопке «Готово» либо отсчёт)
+     rest    — отдых между подходами (отсчёт + «+30 сек» / «Пропустить»)
+     stretch — поза растяжки (отсчёт, авто-переход)
+   ========================================================================== */
+var W = {
+  active:false, key:null, steps:[], i:0,
+  startedAt:0, pausedTotal:0, sets:0
+};
+function buildSteps(key){
+  var d = DAYS[key], steps = [];
+  if(S.warmup){
+    for(var w=0; w<WARMUP.length; w++){
+      steps.push({kind:"warm", name:WARMUP[w].n, dur:WARMUP[w].s, idx:w+1, total:WARMUP.length});
+    }
+  }
+  for(var e=0; e<d.ex.length; e++){
+    var ex = d.ex[e], n = exSets(ex);
+    for(var s=1; s<=n; s++){
+      steps.push({kind:"work", ex:ex, set:s, sets:n, exIdx:e+1, exTotal:d.ex.length});
+      var last = (e === d.ex.length-1) && (s === n);
+      if(!last){
+        var nextEx = (s === n) ? d.ex[e+1] : ex;
+        steps.push({kind:"rest", dur:exRest(ex), next:nextEx, nextIsNew:(s===n)});
+      }
+    }
+  }
+  for(var p=0; p<d.stretch.length; p++){
+    var po = d.stretch[p];
+    if(po.side){
+      steps.push({kind:"stretch", name:po.n+" — левая", dur:po.s, idx:p+1, total:d.stretch.length});
+      steps.push({kind:"stretch", name:po.n+" — правая", dur:po.s, idx:p+1, total:d.stretch.length});
+    } else {
+      steps.push({kind:"stretch", name:po.n, dur:po.s, idx:p+1, total:d.stretch.length});
+    }
+  }
+  return steps;
+}
+function startWorkout(key){
+  initAudio(); lockScreen(); autoSkipped = 0;
+  W.active = true; W.key = key; W.steps = buildSteps(key); W.i = 0;
+  W.startedAt = Date.now(); W.pausedTotal = 0; W.sets = 0;
+  show("sc-work"); renderStep();
+}
+function nextStep(){
+  if(W.steps[W.i] && W.steps[W.i].kind === "work") W.sets++;
+  W.i++;
+  if(W.i >= W.steps.length){ finishWorkout(); return; }
+  renderStep();
+}
+
+/* ---- таймер: считаем по Date.now(), чтобы Safari не врал при усыплении ---- */
+var T = { on:false, endAt:0, left:0, paused:false, cb:null, raf:0 };
+function timerStart(sec, cb){
+  T.on = true; T.paused = false; T.left = sec; T.cb = cb;
+  T.endAt = Date.now() + sec*1000;
+  cancelAnimationFrame(T.raf);
+  tick();
+}
+function timerStop(){ T.on = false; T.cb = null; cancelAnimationFrame(T.raf); }
+function timerPause(){
+  if(!T.on || T.paused) return;
+  T.paused = true; T.left = Math.max(0, (T.endAt - Date.now())/1000);
+  cancelAnimationFrame(T.raf);
+}
+function timerResume(){
+  if(!T.on || !T.paused) return;
+  T.paused = false; T.endAt = Date.now() + T.left*1000; tick();
+}
+function timerAdd(sec){
+  if(!T.on) return;
+  if(T.paused) T.left += sec; else T.endAt += sec*1000;
+  paintTimer();
+}
+function tick(){
+  if(!T.on || T.paused) return;
+  paintTimer();
+  if(Date.now() >= T.endAt){
+    var cb = T.cb; timerStop();
+    signal(2);
+    if(cb) cb();
+    return;
+  }
+  T.raf = requestAnimationFrame(tick);
+}
+function paintTimer(){
+  var el = $("w-timer"); if(!el) return;
+  var left = T.paused ? T.left : (T.endAt - Date.now())/1000;
+  el.textContent = fmt(Math.max(0, Math.ceil(left)));
+}
+function fmt(s){
+  var m = Math.floor(s/60), r = s%60;
+  return m+":"+(r<10?"0":"")+r;
+}
+
+/* ---- анимации: заморозка на отдыхе ---- */
+function freezeAnims(root){
+  var svgs = root.querySelectorAll("svg");
+  for(var i=0;i<svgs.length;i++){ try{ svgs[i].pauseAnimations(); }catch(e){} }
+}
+function unfreezeAnims(root){
+  var svgs = root.querySelectorAll("svg");
+  for(var i=0;i<svgs.length;i++){ try{ svgs[i].unpauseAnimations(); }catch(e){} }
+}
+
+/* ---- отрисовка текущего шага ---- */
+function renderStep(){
+  var st = W.steps[W.i];
+  var stage = $("w-stage"), foot = $("w-foot");
+
+  // прогресс
+  $("w-bar").style.width = (W.i / W.steps.length * 100)+"%";
+  $("w-pos").textContent = (st.kind === "work")
+      ? st.exIdx+"/"+st.exTotal
+      : (st.kind === "warm" ? "разминка" : (st.kind === "rest" ? "отдых" : "растяжка"));
+
+  timerStop();
+
+  /* -------- РАЗМИНКА -------- */
+  if(st.kind === "warm"){
+    stage.innerHTML =
+      '<div class="eyebrow">Разминка · '+st.idx+' из '+st.total+'</div>'+
+      '<h2 class="ex-name">'+st.name+'</h2>'+
+      '<div class="timer" id="w-timer">'+fmt(st.dur)+'</div>'+
+      '<p class="muted tiny" style="text-align:center;margin:0">Спокойно, без рывков — суставы должны прогреться, а не устать.</p>';
+    foot.innerHTML =
+      '<div class="btn-row">'+
+        '<button class="btn sm" id="b-pause">Пауза</button>'+
+        '<button class="btn sm" id="b-skip">Дальше</button>'+
+      '</div>'+
+      '<button class="btn ghost sm" id="b-skipwarm">Пропустить разминку</button>';
+    bindPause();
+    $("b-skip").onclick = function(){ timerStop(); nextStep(); };
+    $("b-skipwarm").onclick = function(){
+      timerStop();
+      while(W.steps[W.i] && W.steps[W.i].kind === "warm") W.i++;
+      if(W.i >= W.steps.length) finishWorkout(); else renderStep();
+    };
+    timerStart(st.dur, nextStep);
+    return;
+  }
+
+  /* -------- РАБОЧИЙ ПОДХОД -------- */
+  if(st.kind === "work"){
+    var ex = st.ex;
+    var sch = (ex.type === "time")
+        ? exSets(ex)+" × "+ex.dur[S.level]+" сек"
+        : exSets(ex)+" × "+ex.reps[S.level];
+    stage.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px">'+
+        '<div class="eyebrow">Упражнение '+st.exIdx+' из '+st.exTotal+'</div>'+
+        '<div class="pill ac">подход '+st.set+'/'+st.sets+'</div>'+
+      '</div>'+
+      '<h2 class="ex-name">'+exName(ex)+'</h2>'+
+      '<div class="scheme">'+sch+(ex.side?'<span style="font-size:15px;color:var(--tx2);font-weight:600"> на каждую сторону</span>':'')+'</div>'+
+      '<div style="height:14px"></div>'+
+      animSVG(ex.anim)+
+      (ex.type === "time" ? '<div class="timer" id="w-timer">'+fmt(ex.dur[S.level])+'</div>' : '')+
+      '<div class="eyebrow" style="margin:16px 0 6px">Техника</div>'+
+      '<ul class="tech">'+ex.tech.map(function(t){ return "<li>"+t+"</li>"; }).join("")+'</ul>'+
+      '<div class="eyebrow" style="margin:14px 0 6px">Типичные ошибки</div>'+
+      '<ul class="tech errs">'+ex.err.map(function(t){ return "<li>"+t+"</li>"; }).join("")+'</ul>'+
+      (ex.note ? '<div class="note">'+ex.note+'</div>' : '');
+
+    if(ex.type === "time"){
+      foot.innerHTML =
+        '<div class="btn-row">'+
+          '<button class="btn sm" id="b-pause">Пауза</button>'+
+          '<button class="btn sm" id="b-done">Готово</button>'+
+        '</div>'+
+        '<button class="btn danger sm" id="b-stop">Завершить тренировку</button>';
+      bindPause();
+      $("b-done").onclick = function(){ timerStop(); nextStep(); };
+      bindStop();
+      timerStart(ex.dur[S.level], nextStep);
+    } else {
+      foot.innerHTML =
+        '<button class="btn primary" id="b-done">Готово</button>'+
+        '<button class="btn danger sm" id="b-stop">Завершить тренировку</button>';
+      $("b-done").onclick = function(){ nextStep(); };
+      bindStop();
+    }
+    return;
+  }
+
+  /* -------- ОТДЫХ -------- */
+  if(st.kind === "rest"){
+    var nx = st.next;
+    stage.innerHTML =
+      '<div class="eyebrow">Отдых</div>'+
+      '<div class="timer rest" id="w-timer">'+fmt(st.dur)+'</div>'+
+      '<div class="card" style="margin-top:6px">'+
+        '<div class="eyebrow" style="margin-bottom:10px">'+(st.nextIsNew ? "Следующее упражнение" : "Следующий подход")+'</div>'+
+        '<div class="next-row">'+
+          animSVG(nx.anim, "mini")+
+          '<div style="min-width:0">'+
+            '<div style="font-size:16px;font-weight:600;line-height:1.3">'+exName(nx)+'</div>'+
+            '<div class="tiny muted">'+exScheme(nx)+'</div>'+
+          '</div>'+
+        '</div>'+
+      '</div>';
+    freezeAnims(stage);   // на отдыхе анимация замирает
+    foot.innerHTML =
+      '<div class="btn-row">'+
+        '<button class="btn sm" id="b-add">+30 сек</button>'+
+        '<button class="btn sm" id="b-pause">Пауза</button>'+
+      '</div>'+
+      '<button class="btn primary" id="b-skiprest">Пропустить отдых</button>';
+    $("b-add").onclick = function(){ timerAdd(30); };
+    bindPause();
+    $("b-skiprest").onclick = function(){ timerStop(); nextStep(); };
+    timerStart(st.dur, nextStep);
+    return;
+  }
+
+  /* -------- РАСТЯЖКА -------- */
+  if(st.kind === "stretch"){
+    stage.innerHTML =
+      '<div class="eyebrow">Растяжка · поза '+st.idx+' из '+st.total+'</div>'+
+      '<h2 class="ex-name">'+st.name+'</h2>'+
+      '<div class="timer" id="w-timer">'+fmt(st.dur)+'</div>'+
+      '<p class="muted tiny" style="text-align:center;margin:0 0 4px">Статично, до лёгкого натяжения — не до боли. Дыши ровно, на выдохе углубляй позу.</p>';
+    foot.innerHTML =
+      '<div class="btn-row">'+
+        '<button class="btn sm" id="b-pause">Пауза</button>'+
+        '<button class="btn sm" id="b-skip">Дальше</button>'+
+      '</div>'+
+      '<button class="btn ghost sm" id="b-skipstretch">Пропустить растяжку</button>';
+    bindPause();
+    $("b-skip").onclick = function(){ timerStop(); nextStep(); };
+    $("b-skipstretch").onclick = function(){ timerStop(); finishWorkout(); };
+    timerStart(st.dur, nextStep);
+    return;
+  }
+}
+function bindPause(){
+  var b = $("b-pause"); if(!b) return;
+  b.onclick = function(){
+    if(T.paused){
+      timerResume(); b.textContent = "Пауза"; unfreezeAnims($("w-stage"));
+    } else {
+      timerPause(); b.textContent = "Продолжить"; freezeAnims($("w-stage"));
+    }
+  };
+}
+function bindStop(){
+  var b = $("b-stop"); if(!b) return;
+  b.onclick = function(){
+    var wasRunning = T.on && !T.paused;
+    if(wasRunning) timerPause();          // на время вопроса таймер стоит
+    ask("Завершить тренировку? Прогресс этой тренировки не сохранится.", "Завершить",
+      function(){
+        timerStop(); W.active = false; unlockScreen(); renderToday(); show("sc-today");
+      },
+      function(){ if(wasRunning) timerResume(); }
+    );
+  };
+}
+
+/* ==========================================================================
+   ЧАСТЬ 12. ЗАВЕРШЕНИЕ
+   ========================================================================== */
+function finishWorkout(){
+  timerStop(); unlockScreen();
+  var min = Math.max(1, Math.round((Date.now() - W.startedAt)/60000));
+  var d = DAYS[W.key];
+  W.active = false;
+
+  $("d-sub").textContent = d.title+" · "+d.sub;
+  $("d-time").textContent = min;
+  $("d-ex").textContent = d.ex.length;
+  $("d-sets").textContent = W.sets;
+
+  // история и серия
+  markActive();
+  S.history.push({date:today(), type:d.title, min:min, sets:W.sets});
+  if(S.history.length > 200) S.history = S.history.slice(-200);
+  save();
+
+  $("d-streak").textContent = S.streak+" "+plural(S.streak,["день","дня","дней"])+" подряд · всего тренировок: "+S.history.length;
+  signal(3);
+  show("sc-done");
+}
+$("d-next").onclick = function(){
+  advanceDay(); renderToday(); show("sc-today");
+};
+
+/* ==========================================================================
+   ЧАСТЬ 13. НАСТРОЙКИ
+   ========================================================================== */
+function openSheet(){
+  renderLevelList($("set-lvl"), S.level, function k(v){
+    S.level = v; save();
+    renderLevelList($("set-lvl"), S.level, k);
+    renderToday();
+  });
+  $("set-warm").querySelector(".tgl").classList.toggle("on", !!S.warmup);
+  $("set-sound").querySelector(".tgl").classList.toggle("on", !!S.sound);
+  $("sheet").classList.add("on");
+}
+$("t-gear").onclick = function(){ initAudio(); openSheet(); };
+$("set-close").onclick = function(){ $("sheet").classList.remove("on"); renderToday(); };
+$("sheet").onclick = function(e){ if(e.target === this){ this.classList.remove("on"); renderToday(); } };
+$("set-warm").onclick = function(){
+  S.warmup = !S.warmup; save();
+  this.querySelector(".tgl").classList.toggle("on", S.warmup);
+};
+$("set-sound").onclick = function(){
+  S.sound = !S.sound; save();
+  this.querySelector(".tgl").classList.toggle("on", S.sound);
+  if(S.sound){ initAudio(); beep(1); }
+};
+$("set-reset").onclick = function(){
+  ask("Начать цикл заново? Выберешь стартовую тренировку. История и серия сохранятся.", "Выбрать", function(){
+    // если сейчас тренировочный день — подставляем его, иначе Верх A
+    pickedStart = 1;
+    for(var i=0;i<START_OPTS.length;i++){ if(START_OPTS[i].day === S.day) pickedStart = S.day; }
+    initStartScreen();
+    $("sheet").classList.remove("on");
+    show("sc-start");
+  });
+};
+
+/* ==========================================================================
+   ЧАСТЬ 14. СТАРТ
+   ========================================================================== */
+var autoSkipped = 0;
+load();
+if(S.level){
+  pickedLevel = S.level;
+  autoSkipped = autoAdvanceRest();   // подтягиваем цикл к сегодняшней дате
+  renderToday(); show("sc-today");
+} else {
+  initLevelScreen(); show("sc-level");
+}
+// первый тап по документу разблокирует звук, если пользователь зашёл сразу в «Сегодня»
+document.addEventListener("touchstart", function once(){
+  initAudio(); document.removeEventListener("touchstart", once);
+}, {passive:true});
+</script>
+</body>
+</html>
